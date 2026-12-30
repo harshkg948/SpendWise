@@ -1,0 +1,6 @@
+{
+  "name": "SpendWise",
+  "description": "A modern, minimalist botanical personal expense tracker with ₹ INR budgeting, dynamic spending analytics, one-click CSV export, smart expense sorting, editable layered SVG category badges, and a Gemini-powered spending assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
