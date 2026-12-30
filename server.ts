@@ -53,7 +53,7 @@ function createClients(apiKey: string) {
   return { ai, decisionsAi, imageBetaAi };
 }
 
-function extractErrorDetails(err: unknown): { status: number; message: string } {
+function extractErrorDetails(err: unknown): { status: number; message: string; code?: string } {
   if (err && typeof err === "object") {
     const e = err as { status?: number; code?: number; message?: string };
     const status =
@@ -62,11 +62,50 @@ function extractErrorDetails(err: unknown): { status: number; message: string } 
         : typeof e.code === "number" && e.code >= 400 && e.code < 600
           ? e.code
           : 500;
-    const message =
+    const rawMessage =
       typeof e.message === "string" && e.message.trim().length > 0
         ? e.message
         : "Upstream Gemini API request failed.";
-    return { status, message };
+
+    // Check for invalid or disabled API key / service account
+    if (
+      status === 401 ||
+      rawMessage.includes("ACCOUNT_STATE_INVALID") ||
+      rawMessage.includes("UNAUTHENTICATED") ||
+      rawMessage.includes("API_KEY_INVALID")
+    ) {
+      return {
+        status: 401,
+        code: "API_KEY_INVALID",
+        message:
+          "Your Gemini API key is inactive or invalid (service account disabled or revoked). Please check or replace GEMINI_API_KEY in Settings > Secrets.",
+      };
+    }
+
+    if (status === 403 || rawMessage.includes("PERMISSION_DENIED")) {
+      return {
+        status: 403,
+        code: "PERMISSION_DENIED",
+        message:
+          "Permission denied for this Gemini API key. Please verify your key in Settings > Secrets.",
+      };
+    }
+
+    // Extract inner JSON message if SDK wrapped a JSON error body
+    const jsonMatch = rawMessage.match(/\{[\s\S]*"message"\s*:\s*"([^"]+)"/);
+    if (jsonMatch?.[1]) {
+      return { status, message: jsonMatch[1] };
+    }
+
+    // Clean noisy SDK metadata wrapper
+    if (rawMessage.includes("httpMeta")) {
+      return {
+        status,
+        message: "Unable to complete Gemini API request. Please verify GEMINI_API_KEY in Settings > Secrets.",
+      };
+    }
+
+    return { status, message: rawMessage };
   }
   return { status: 500, message: "Unexpected server error while calling Gemini API." };
 }

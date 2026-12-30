@@ -46,6 +46,7 @@ export function AddExpenseModal({
   const [formError, setFormError] = useState<string | null>(null);
 
   const lastClassifiedNoteRef = useRef<string>("");
+  const authBlockedRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export function AddExpenseModal({
       setClassifyError(null);
       setFormError(null);
       lastClassifiedNoteRef.current = "";
+      authBlockedRef.current = false;
     }
   }, [isOpen]);
 
@@ -68,6 +70,12 @@ export function AddExpenseModal({
       if (force) {
         setClassifyError("Enter a short note first (at least 3 characters).");
       }
+      return;
+    }
+
+    if (force) {
+      authBlockedRef.current = false;
+    } else if (authBlockedRef.current) {
       return;
     }
 
@@ -90,6 +98,9 @@ export function AddExpenseModal({
       });
       const data = (await res.json()) as ClassifyResponse;
       if (!res.ok) {
+        if (res.status === 401 || res.status === 403 || res.status === 503) {
+          authBlockedRef.current = true;
+        }
         throw new Error(data.error || "Unable to auto-sort this expense right now.");
       }
       setSuggestion(data);
@@ -111,7 +122,7 @@ export function AddExpenseModal({
 
   // Auto-categorize gently while typing a note inside the Add Expense form
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || authBlockedRef.current) return;
     if (debounceTimerRef.current) {
       window.clearTimeout(debounceTimerRef.current);
     }
